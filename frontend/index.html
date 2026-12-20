@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>k8s-demo: калькулятор</title>
+<link rel="icon" href="data:,">
+</head>
+<body>
+<main>
+  <h1>Калькулятор</h1>
+
+  <form id="calc-form" novalidate>
+    <label for="expression">Выражение</label>
+    <input id="expression" name="expression" type="text" maxlength="200" autocomplete="off" placeholder="(2+3)*4" required>
+    <button id="submit" type="submit">Вычислить</button>
+  </form>
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <ul id="results" aria-live="polite"></ul>
+</main>
+
+<script>
+  const form = document.getElementById('calc-form');
+  const input = document.getElementById('expression');
+  const submit = document.getElementById('submit');
+  const results = document.getElementById('results');
+  const status = document.getElementById('status');
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const expression = input.value.trim();
+
+    if (!expression) {
+      status.textContent = 'Введите выражение';
+      input.focus();
+      return;
+    }
+
+    submit.disabled = true;
+    status.textContent = 'Считаю…';
+
+    try {
+      const response = await fetch('/api/calc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ expression })
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        status.textContent = typeof data.detail === 'string' ? data.detail : 'Некорректное выражение';
+        return;
+      }
+
+      const item = document.createElement('li');
+      item.textContent = data.expression + ' = ' + data.result + ' (' + data.pod + ')';
+      results.prepend(item);
+      status.textContent = '';
+    } catch (error) {
+      status.textContent = 'Backend недоступен';
+    } finally {
+      submit.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
