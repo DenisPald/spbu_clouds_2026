@@ -1,0 +1,52 @@
+name: rabbitmq-calc
+
+x-app-env: &app-env
+  AMQP_URL: amqp://${RABBITMQ_USER:-app}:${RABBITMQ_PASS:-app_password}@rabbitmq:5672/%2F
+
+services:
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-app}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-app_password}
+    ports:
+      - "${AMQP_PORT:-5672}:5672"
+      - "${MGMT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  producer:
+    build:
+      context: .
+      dockerfile: producer/Dockerfile
+    image: rabbitmq-calc-producer:1.0.0
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      INTERVAL_SECONDS: ${INTERVAL_SECONDS:-2}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  consumer:
+    build:
+      context: .
+      dockerfile: consumer/Dockerfile
+    image: rabbitmq-calc-consumer:1.0.0
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  rabbitmq-data:
